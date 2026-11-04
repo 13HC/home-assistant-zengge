@@ -183,25 +183,25 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_select_place()
 
         async def async_step_select_place(self, user_input: Optional[Mapping] = None):
-        """Let the user pick which Hao Deng place/mesh to add."""
-        if user_input is not None:
-            place_uni_id = user_input['place']
-            place = next(p for p in self._places if p['placeUniID'] == place_uni_id)
-            return await self._async_create_entry_for_place(place)
+            """Let the user pick which Hao Deng place/mesh to add."""
+            if user_input is not None:
+                place_uni_id = user_input['place']
+                place = next(p for p in self._places if p['placeUniID'] == place_uni_id)
+                return await self._async_create_entry_for_place(place)
 
-        options = {
-            p['placeUniID']: (
-                p.get('displayName') or p.get('placeName') or p['placeUniID']
+            options = {
+                p['placeUniID']: (
+                    p.get('displayName') or p.get('placeName') or p['placeUniID']
+                )
+                for p in self._places
+            }
+
+            return self.async_show_form(
+                step_id='select_place',
+                data_schema=vol.Schema({
+                    vol.Required('place'): vol.In(options),
+                }),
             )
-            for p in self._places
-        }
-
-        return self.async_show_form(
-            step_id='select_place',
-            data_schema=vol.Schema({
-                vol.Required('place'): vol.In(options),
-            }),
-        )
 
     async def _async_create_entry_for_place(self, place: dict):
         """Create a config entry for one place/mesh."""
