@@ -40,9 +40,11 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     config: Optional[Mapping] = {}
 
     def __init__(self):
-        """Initialize the UPnP/IGD config flow."""
+        """Initialize the config flow."""
         self._discoveries: Optional[Mapping] = None
         self._mesh_info: Optional[Mapping] = None
+        self._zengge_connect = None
+        self._places = None
 
     async def async_step_user(self, user_input: Optional[Mapping] = None):
         return await self.async_step_zengge_connect()
@@ -167,13 +169,57 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 errors=errors,
             )
 
+              # Login OK — load all places and pick one
+        places = await self.hass.async_add_executor_job(zengge_connect.places)
+        if not places:
+            return self.async_abort(reason='no_devices_found')
+
+        self._zengge_connect = zengge_connect
+        self._places = places
+
+        if len(places) == 1:
+            return await self._async_create_entry_for_place(places[0])
+
+        return await self.async_step_select_place()
+
+        async def async_step_select_place(self, user_input: Optional[Mapping] = None):
+        """Let the user pick which Hao Deng place/mesh to add."""
+        if user_input is not None:
+            place_uni_id = user_input['place']
+            place = next(p for p in self._places if p['placeUniID'] == place_uni_id)
+            return await self._async_create_entry_for_place(place)
+
+        options = {
+            p['placeUniID']: (
+                p.get('displayName') or p.get('placeName') or p['placeUniID']
+            )
+            for p in self._places
+        }
+
+        return self.async_show_form(
+            step_id='select_place',
+            data_schema=vol.Schema({
+                vol.Required('place'): vol.In(options),
+            }),
+        )
+
+    async def _async_create_entry_for_place(self, place: dict):
+        """Create a config entry for one place/mesh."""
+        creds = self._zengge_connect.credentials_for_place(place)
+        place_uni_id = creds['placeUniID']
+        place_name = creds['name']
+
+        await self.async_set_unique_id(f'zenggemesh-place-{place_uni_id}')
+        self._abort_if_unique_id_configured()
+
+        raw_devices = await self._zengge_connect.devices_for_place(place_uni_id)
+
         devices = []
-        for device in await zengge_connect.devices():
+        for device in raw_devices:
             _LOGGER.debug('Processing device - %s', device)
-            if 'wiringType' in device:
-                if device['wiringType'] == 0:
-                    _LOGGER.warning('Skipped device, wiringType of 0 - %s', device)
-                    continue
+            if 'wiringType' in device and device['wiringType'] == 0:
+                _LOGGER.warning('Skipped device, wiringType of 0 - %s', device)
+                continue
             if 'deviceType' not in device:
                 _LOGGER.warning('Skipped device, missing deviceType - %s', device)
                 continue
@@ -195,11 +241,8 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 device['firmwareRevision'] = 'unknown'
             if 'versionNum' not in device:
                 device['versionNum'] = None
-            if device['deviceType'] == 65:
-                typeStr = 'light|color|temperature|dimming'
-            else:
-                _LOGGER.warning('deviceType #: %s', device['deviceType'])
-                typeStr = 'light|color|temperature|dimming'
+
+            type_str = 'light|color|temperature|dimming'
 
             devices.append({
                 'mesh_id': int(device['meshAddress']),
@@ -209,26 +252,25 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 'manufacturer': device['vendor'],
                 'firmware': device['firmwareRevision'],
                 'hardware': device['versionNum'],
-                'type': typeStr
+                'type': type_str,
             })
 
         if len(devices) == 0:
-            return self.async_abort(reason="no_devices_found")
-
-        credentials = zengge_connect.credentials()
+            return self.async_abort(reason='no_devices_found')
 
         data = {
-            CONF_MESH_NAME: credentials['meshKey'],
-            CONF_MESH_PASSWORD: credentials['meshPassword'],
-            CONF_MESH_KEY: credentials['meshLTK'],
-            # 'zengge_connect': {
-            #     CONF_USERNAME: user_input[CONF_USERNAME],
-            #     CONF_PASSWORD: user_input[CONF_PASSWORD]
-            # },
-            'devices': devices
+            CONF_MESH_NAME: creds['meshKey'],
+            CONF_MESH_PASSWORD: creds['meshPassword'],
+            CONF_MESH_KEY: creds['meshLTK'],
+            'place_uni_id': place_uni_id,
+            'place_name': place_name,
+            'devices': devices,
         }
 
-        return self.async_create_entry(title='Zengge Cloud', data=data)
+        return self.async_create_entry(
+            title=f'Zengge - {place_name}',
+            data=data,
+        )
 
     async def async_step_mesh_info(self, user_input: Optional[Mapping] = None):
 

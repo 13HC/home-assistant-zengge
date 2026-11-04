@@ -41,7 +41,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     _LOGGER.debug('entry %s', entry.data[CONF_DEVICES])
 
     mesh = hass.data[DOMAIN][entry.entry_id]
+    place_uni_id = entry.data.get('place_uni_id', 'default')
     lights = []
+
     for device in entry.data[CONF_DEVICES]:
         # Skip non lights
         if 'light' not in device['type']:
@@ -53,28 +55,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         if CONF_FIRMWARE not in device:
             device[CONF_FIRMWARE] = None
 
-        type_string = ''
+        type_string = device.get('type', '')
         supported_color_modes = set()
-
-        if 'type' in device:
-            type_string = device['type']
 
         if 'color' in type_string:
             supported_color_modes.add(ColorMode.RGB)
-
         if 'temperature' in type_string:
             supported_color_modes.add(ColorMode.COLOR_TEMP)
-
         if 'dimming' in type_string:
             supported_color_modes.add(ColorMode.BRIGHTNESS)
-
-        if len(supported_color_modes) == 0:
+        if not supported_color_modes:
             supported_color_modes.add(ColorMode.ONOFF)
 
-        light = ZenggeLight(mesh, device[CONF_MAC], device[CONF_MESH_ID], device[CONF_NAME], supported_color_modes,
-                          device[CONF_MANUFACTURER], device[CONF_MODEL], device[CONF_FIRMWARE])
+        light = ZenggeLight(
+            mesh,
+            device[CONF_MAC],
+            device[CONF_MESH_ID],
+            device[CONF_NAME],
+            supported_color_modes,
+            device[CONF_MANUFACTURER],
+            device[CONF_MODEL],
+            device[CONF_FIRMWARE],
+            place_uni_id,
+        )
         _LOGGER.info('Setup light [%d] %s', device[CONF_MESH_ID], device[CONF_NAME])
-
         lights.append(light)
 
     async_add_entities(lights)
@@ -142,16 +146,34 @@ def h255_to_h360(h255):
 class ZenggeLight(CoordinatorEntity, LightEntity):
     """Representation of an Awesome Light."""
 
-    def __init__(self, coordinator: ZenggeMesh2, mac: str, mesh_id: int, name: str, supported_color_modes: set[str] | None,
-                 manufacturer: str, model: str, firmware: str):
-        """Initialize an Zengge MESH Light."""
+def __init__(
+        self,
+        coordinator: ZenggeMesh2,
+        mac: str,
+        mesh_id: int,
+        name: str,
+        supported_color_modes: set[str] | None,
+        manufacturer: str,
+        model: str,
+        firmware: str,
+        place_uni_id: str = 'default',
+    ):
+        """Initialize a Zengge MESH light."""
         super().__init__(coordinator)
         self._mesh = coordinator
         self._mac = mac
         self._mesh_id = mesh_id
+        self._place_uni_id = place_uni_id
 
         self._attr_name = name
-        self._attr_unique_id = "zenggemesh-%s" % self._mesh_id
+        self._attr_unique_id = f'zenggemesh-{place_uni_id}-{mesh_id}'
+        self._attr_supported_color_modes = supported_color_modes
+
+        self._manufacturer = manufacturer
+        self._model = model
+        self._firmware = firmware
+
+        self._mesh.register_device(mesh_id, mac, name, self.status_callback)
         self._attr_supported_color_modes = supported_color_modes
 
         self._manufacturer = manufacturer
