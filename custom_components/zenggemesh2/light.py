@@ -146,7 +146,7 @@ def h255_to_h360(h255):
 class ZenggeLight(CoordinatorEntity, LightEntity):
     """Representation of an Awesome Light."""
 
-def __init__(
+    def __init__(
         self,
         coordinator: ZenggeMesh2,
         mac: str,
