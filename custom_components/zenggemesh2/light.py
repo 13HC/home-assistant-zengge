@@ -240,7 +240,7 @@ class ZenggeLight(CoordinatorEntity, LightEntity):
             return None
         # Device 0 = cool (6500K), 0x64 = warm (2700K)
         return convert_value_to_available_range(
-            self._white_temperature, 0, 0x64, 6500, 2700
+            self._white_temperature, 0, 0x64, 2700, 6500
         )
 
     @property
@@ -297,7 +297,7 @@ class ZenggeLight(CoordinatorEntity, LightEntity):
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
             # HA Kelvin: 2700 warm → 6500 cool; device: 0 cool → 0x64 warm
             device_white_temp = convert_value_to_available_range(
-                kwargs[ATTR_COLOR_TEMP_KELVIN], 6500, 2700, 0, 0x64
+                kwargs[ATTR_COLOR_TEMP_KELVIN], 2700, 6500, 0, 0x64
             )
             await self._mesh.async_set_white_temperature(self._mesh_id, device_white_temp)
             status["state"] = True
