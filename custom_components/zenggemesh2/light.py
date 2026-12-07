@@ -62,7 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             supported_color_modes.add(ColorMode.RGB)
         if 'temperature' in type_string:
             supported_color_modes.add(ColorMode.COLOR_TEMP)
-        if 'dimming' in type_string:
+        if 'dimming' in type_string and not supported_color_modes:
             supported_color_modes.add(ColorMode.BRIGHTNESS)
         if not supported_color_modes:
             supported_color_modes.add(ColorMode.ONOFF)
@@ -167,13 +167,6 @@ class ZenggeLight(CoordinatorEntity, LightEntity):
 
         self._attr_name = name
         self._attr_unique_id = f'zenggemesh-{place_uni_id}-{mesh_id}'
-        self._attr_supported_color_modes = supported_color_modes
-
-        self._manufacturer = manufacturer
-        self._model = model
-        self._firmware = firmware
-
-        self._mesh.register_device(mesh_id, mac, name, self.status_callback)
         self._attr_supported_color_modes = supported_color_modes
 
         self._manufacturer = manufacturer
