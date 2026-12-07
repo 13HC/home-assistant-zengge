@@ -190,7 +190,8 @@ class ZenggeMeshLight:
         self.mesh_password = mesh_password
 
         # Light status
-        #self.white_brightness = 1
+        self.white_brightness = 0x64
+        self._white_brightness = {}
         #self.white_temperature = 1
         #self.color_brightness = 1
         #self.red = 0
@@ -547,8 +548,11 @@ class ZenggeMeshLight:
     async def setWhiteBrightness(self, brightness, dest=None):
         """
         Args :
-            brightness: between 1 and 0x7f
+            brightness: between 1 and 0x64
         """
+        target = dest if dest is not None else self.mesh_id
+        self._white_brightness[target] = brightness
+        self.white_brightness = brightness
         return await self.send_packet(OPCODE_SETSTATE, bytes([0xFF,STATEACTION_BRIGHTNESS,brightness,DIMMINGTARGET_AUTO]), dest)
 
     async def setWhiteTemperature(self, temp, dest=None):
@@ -557,7 +561,9 @@ class ZenggeMeshLight:
             temp: between 0 and 0x64
         """
         #OPCODE_SETCOLOR  COLORMODE_CCT
-        return await self.send_packet(OPCODE_SETCOLOR, bytes([0xFF,COLORMODE_CCT,temp,self.white_brightness]), dest)
+        target = dest if dest is not None else self.mesh_id
+        brightness = self._white_brightness.get(target, self.white_brightness)
+        return await self.send_packet(OPCODE_SETCOLOR, bytes([0xFF,COLORMODE_CCT,temp,brightness]), dest)
 
     async def setWhite(self, temp, brightness, dest=None):
         """
@@ -565,7 +571,7 @@ class ZenggeMeshLight:
             temp: between 0 and 0x7f
             brightness: between 1 and 0x7f
         """
-        return await self.send_packet(OPCODE_SETCOLOR, bytes([0xFF,COLORMODE_CCT,255,self.white_brightness]), dest)
+        return await self.send_packet(OPCODE_SETCOLOR, bytes([0xFF,COLORMODE_CCT,temp,brightness]), dest)
 
     async def on(self, dest=None):
         """ Turns the light on.
