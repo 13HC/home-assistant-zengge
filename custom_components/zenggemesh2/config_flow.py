@@ -234,9 +234,9 @@ class ZenggeMeshFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 continue
 
             if 'modelName' not in device:
-                device['modelName'] = 'unknown'
+                device['modelName'] = f"Mesh Light (Type {device.get('deviceType', 'RGBCW')})"
             if 'vendor' not in device:
-                device['vendor'] = 'unknown'
+                device['vendor'] = 'HaoDeng'
             if 'firmwareRevision' not in device:
                 device['firmwareRevision'] = 'unknown'
             if 'versionNum' not in device:
