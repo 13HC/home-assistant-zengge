@@ -185,6 +185,13 @@ class ZenggeLight(CoordinatorEntity, LightEntity):
         self._color_brightness = None
 
     @property
+    def is_on(self) -> bool | None:
+        """Return True if entity is on."""
+        if self._state is None:
+            return None
+        return bool(self._state)
+
+    @property
     def device_info(self) -> DeviceInfo:
         """Get device info."""
         return DeviceInfo(
